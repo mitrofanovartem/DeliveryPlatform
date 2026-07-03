@@ -1,0 +1,91 @@
+services:
+  customer-service:
+    build:
+      context: .
+      dockerfile: src/Services/CustomerService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=customer_service_db;Username=postgres;Password=delivery
+    ports: ["5101:8080"]
+    depends_on: [postgres]
+    restart: unless-stopped
+
+  courier-service:
+    build:
+      context: .
+      dockerfile: src/Services/CourierService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=courier_service_db;Username=postgres;Password=delivery
+    ports: ["5102:8080"]
+    depends_on: [postgres]
+    restart: unless-stopped
+
+  delivery-service:
+    build:
+      context: .
+      dockerfile: src/Services/DeliveryService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=delivery_service_db;Username=postgres;Password=delivery
+      Services__CustomerService: http://customer-service:8080
+      Services__CourierService: http://courier-service:8080
+      Kafka__BootstrapServers: kafka:29092
+    ports: ["5103:8080"]
+    depends_on: [postgres, kafka, customer-service, courier-service]
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: src/Services/NotificationService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=notification_service_db;Username=postgres;Password=delivery
+      Kafka__BootstrapServers: kafka:29092
+    ports: ["5104:8080"]
+    depends_on: [postgres, kafka]
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: src/Gateway/ApiGateway/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Docker
+    ports: ["5100:8080"]
+    depends_on: [customer-service, courier-service, delivery-service, notification-service]
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: delivery
+    ports: ["5435:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on: [zookeeper]
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+volumes:
+  postgres-data:

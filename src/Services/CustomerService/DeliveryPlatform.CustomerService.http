@@ -1,0 +1,22 @@
+@CustomerService_HostAddress = http://localhost:5101
+
+GET {{CustomerService_HostAddress}}/health
+Accept: application/json
+
+###
+
+POST {{CustomerService_HostAddress}}/api/customers
+Content-Type: application/json
+
+{
+  "fullName": "Artem Mitrofanov",
+  "phone": "+79991234567",
+  "email": "artem@example.com"
+}
+
+###
+
+GET {{CustomerService_HostAddress}}/api/customers
+Accept: application/json
+
+###
