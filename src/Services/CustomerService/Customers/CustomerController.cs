@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using DeliveryPlatform.CustomerService.Customers.Dtos;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,10 +10,18 @@ public sealed class CustomerController(ICustomerService customerService) : Contr
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyCollection<CustomerResponse>>> GetAll(
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        [FromQuery, Range(1, 1_000_000)] int page = 1,
+        [FromQuery, Range(1, 200)] int pageSize = 50
     )
     {
-        return Ok(await customerService.GetAllAsync(cancellationToken));
+        return Ok(
+            await customerService.GetAllAsync(
+                (page - 1) * pageSize,
+                pageSize,
+                cancellationToken
+            )
+        );
     }
 
     [HttpGet("{id:guid}")]

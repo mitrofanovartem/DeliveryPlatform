@@ -7,12 +7,16 @@ namespace DeliveryPlatform.CustomerService.Customers;
 public sealed class CustomerService(CustomerDbContext dbContext) : ICustomerService
 {
     public async Task<IReadOnlyCollection<CustomerResponse>> GetAllAsync(
+        int skip,
+        int take,
         CancellationToken cancellationToken
     )
     {
         return await dbContext.Customers
             .AsNoTracking()
             .OrderBy(customer => customer.CreatedAt)
+            .Skip(skip)
+            .Take(take)
             .Select(customer => new CustomerResponse(
                 customer.Id,
                 customer.FullName,

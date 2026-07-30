@@ -6,6 +6,7 @@ public sealed class Courier
     public required string FullName { get; set; }
     public required string Phone { get; set; }
     public CourierStatus Status { get; set; }
+    public Guid? ActiveDeliveryId { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
 }
 
