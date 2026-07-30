@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DeliveryPlatform.CourierService.Couriers;
@@ -7,8 +8,12 @@ namespace DeliveryPlatform.CourierService.Couriers;
 public sealed class CourierController(ICourierService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyCollection<CourierResponse>>> GetAll(CancellationToken ct) =>
-        Ok(await service.GetAllAsync(ct));
+    public async Task<ActionResult<IReadOnlyCollection<CourierResponse>>> GetAll(
+        CancellationToken ct,
+        [FromQuery, Range(1, 1_000_000)] int page = 1,
+        [FromQuery, Range(1, 200)] int pageSize = 50
+    ) =>
+        Ok(await service.GetAllAsync((page - 1) * pageSize, pageSize, ct));
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<CourierResponse>> GetById(Guid id, CancellationToken ct)
@@ -17,9 +22,6 @@ public sealed class CourierController(ICourierService service) : ControllerBase
         return courier is null ? NotFound() : Ok(courier);
     }
 
-    [HttpGet("{id:guid}/available")]
-    public Task<bool> IsAvailable(Guid id, CancellationToken ct) => service.IsAvailableAsync(id, ct);
-
     [HttpPost]
     public async Task<ActionResult<CourierResponse>> Create(CreateCourierRequest request, CancellationToken ct)
     {
@@ -27,13 +29,40 @@ public sealed class CourierController(ICourierService service) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = courier.Id }, courier);
     }
 
-    [HttpPatch("{id:guid}/status")]
-    public async Task<ActionResult<CourierResponse>> SetStatus(
+    [HttpPost("{id:guid}/reserve")]
+    public async Task<ActionResult<CourierResponse>> Reserve(
         Guid id,
-        UpdateCourierStatusRequest request,
+        CourierReservationRequest request,
         CancellationToken ct)
     {
-        var courier = await service.SetStatusAsync(id, request.Status, ct);
-        return courier is null ? NotFound() : Ok(courier);
+        var result = await service.ReserveAsync(id, request.DeliveryId, ct);
+        return ToActionResult(result, "Courier is already reserved");
+    }
+
+    [HttpPost("{id:guid}/release")]
+    public async Task<ActionResult<CourierResponse>> Release(
+        Guid id,
+        CourierReservationRequest request,
+        CancellationToken ct)
+    {
+        var result = await service.ReleaseAsync(id, request.DeliveryId, ct);
+        return ToActionResult(result, "Courier belongs to another active delivery");
+    }
+
+    private ActionResult<CourierResponse> ToActionResult(
+        CourierOperationResult result,
+        string conflictMessage
+    )
+    {
+        return result.Outcome switch
+        {
+            CourierOperationOutcome.Succeeded => Ok(result.Courier),
+            CourierOperationOutcome.NotFound => NotFound(),
+            _ => Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = conflictMessage
+            })
+        };
     }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DeliveryPlatform.DeliveryService.Deliveries;
@@ -7,8 +8,12 @@ namespace DeliveryPlatform.DeliveryService.Deliveries;
 public sealed class DeliveryController(IDeliveryService service) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyCollection<DeliveryResponse>>> GetAll(CancellationToken ct) =>
-        Ok(await service.GetAllAsync(ct));
+    public async Task<ActionResult<IReadOnlyCollection<DeliveryResponse>>> GetAll(
+        CancellationToken ct,
+        [FromQuery, Range(1, 1_000_000)] int page = 1,
+        [FromQuery, Range(1, 200)] int pageSize = 50
+    ) =>
+        Ok(await service.GetAllAsync((page - 1) * pageSize, pageSize, ct));
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<DeliveryResponse>> GetById(Guid id, CancellationToken ct)
     {

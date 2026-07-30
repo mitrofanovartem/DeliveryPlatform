@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            dotnet-tools.json
+
+      - name: Restore
+        run: dotnet restore DeliveryPlatform.sln
+
+      - name: Verify formatting
+        run: dotnet format DeliveryPlatform.sln --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build DeliveryPlatform.sln --configuration Release --no-restore --warnaserror
+
+      - name: Verify migration snapshots
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --configuration Release --project src/Services/CourierService/DeliveryPlatform.CourierService.csproj --startup-project src/Services/CourierService/DeliveryPlatform.CourierService.csproj --context CourierDbContext --no-build
+          dotnet ef migrations has-pending-model-changes --configuration Release --project src/Services/DeliveryService/DeliveryPlatform.DeliveryService.csproj --startup-project src/Services/DeliveryService/DeliveryPlatform.DeliveryService.csproj --context DeliveryDbContext --no-build
+          dotnet ef migrations has-pending-model-changes --configuration Release --project src/Services/NotificationService/DeliveryPlatform.NotificationService.csproj --startup-project src/Services/NotificationService/DeliveryPlatform.NotificationService.csproj --context NotificationDbContext --no-build
+
+      - name: Test
+        run: >
+          dotnet test DeliveryPlatform.sln
+          --configuration Release
+          --no-build
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: TestResults

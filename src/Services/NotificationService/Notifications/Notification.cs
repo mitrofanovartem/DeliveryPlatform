@@ -7,11 +7,14 @@ public sealed class Notification
     public Guid DeliveryId { get; init; }
     public NotificationChannel Channel { get; init; }
     public required string Message { get; init; }
-    public DateTimeOffset SentAt { get; init; }
+    public NotificationStatus Status { get; set; }
+    public int Attempts { get; set; }
+    public string? LastError { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
 }
 
 public enum NotificationChannel { Email, Push, Sms }
 
-public sealed record DeliveryEvent(
-    Guid EventId, string EventType, Guid DeliveryId, Guid CustomerId,
-    Guid? CourierId, string Status, DateTimeOffset OccurredAt);
+public enum NotificationStatus { Pending, Sent, Failed }
